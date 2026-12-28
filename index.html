@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b43"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>해남소방서 출동부대 편성</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top"><div class="bar"><a href="./" class="brand"><span class="mark">119</span><span><small>해남소방서</small><strong>출동부대 편성</strong></span></a><span id="mode" class="status">연결 확인 중</span></div></header>
+<main>
+<section id="gate" class="panel" hidden>
+<div class="eyebrow">대원 전용</div><h1>출동부대 편성표</h1><p id="gateMessage">승인된 대원 계정으로 로그인하세요.</p>
+<form id="loginForm" class="login" autocomplete="on"><label>이메일<input id="email" type="email" required autocomplete="email" placeholder="대원 이메일"></label><label>비밀번호<input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="6자 이상"></label><div class="actions"><button type="submit">로그인</button><button type="button" id="signup" class="secondary">회원가입</button></div></form>
+<div id="gateActions" class="actions" hidden><button id="refreshAuth">승인 상태 확인</button><button id="resend" class="secondary">인증메일 재발송</button><button id="gateLogout" class="secondary">로그아웃</button></div><div id="gateError" class="notice" role="status"></div>
+</section>
+<section id="app" hidden>
+<div id="demoNotice" class="demo" hidden>가상 체험 · 실제 이름을 입력하지 마세요. 저장 내용은 현재 창에서만 유지됩니다.</div>
+<div id="liveAlert" class="notice" role="status"></div>
+<div class="heading"><div><div class="eyebrow">출동 인력·장비 현황</div><h1 id="dateTitle">편성표</h1><div id="teams" class="meta">편성 현황</div></div><div class="heading-actions"><button id="logout" class="secondary small" hidden>로그아웃</button><button id="print" class="secondary small">인쇄</button></div></div>
+<div class="controls"><label class="date-control">편성 날짜<select id="dates"><option value="">최신 편성</option></select></label><div class="segmented" role="group" aria-label="근무 구분"><button data-shift="day" class="selected">주간</button><button data-shift="night">야간</button><button data-shift="both">전체</button></div></div>
+<div id="freshness" class="freshness" role="status"></div>
+<section id="summary" class="stats"></section>
+<nav class="tabs" aria-label="편성표 메뉴"><button data-tab="units" class="active">출동부대</button><button data-tab="overview">세부현황</button><button data-tab="command">긴급구조통제단</button><button data-tab="edit" id="editTab">편성 등록</button><button data-tab="admin" id="adminTab" hidden>계정 관리</button></nav>
+<section id="unitsView"><div class="filters"><input id="search" type="search" placeholder="대원명·차량·부서 검색" aria-label="대원명·차량·부서 검색"><select id="unitFilter" aria-label="부서 선택"><option value="">전체 부서</option></select></div><div id="unitCards" class="unit-list"></div></section>
+<section id="overviewView" hidden></section>
+<section id="commandView" hidden></section>
+<section id="editView" hidden>
+<div class="panel">
+  <div class="edit-heading"><div><h2>부서별 편성 등록·수정</h2><p>승인된 대원 누구나 편성표를 등록할 수 있습니다. 날짜와 부서를 선택하세요.</p></div><span class="edit-chip">대원 공동 편집</span></div>
+  <div class="edit-grid"><label>편성 날짜<input id="editDate" type="date"></label><label>소속 / 등록 부서<select id="editUnit"></select></label></div>
+  <button id="loadEdit" class="secondary">기존 편성 불러오기</button>
+  <div id="editStatus" class="notice" role="status"></div>
+</div>
+<form id="unitForm" class="panel" hidden>
+  <div class="edit-heading"><div><h2 id="formTitle">편성 입력</h2><p id="formMeta"></p></div><span id="formState" class="edit-chip">입력 중</span></div>
+  <label id="teamField">당번 / 본부 팀<input id="editTeams" maxlength="100" placeholder="예: 당번 1팀 · 본부 3팀"></label>
+  <label class="drop compact">기존 엑셀에서 선택 부서 가져오기<input id="xlsx" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+  <div id="importStatus" class="notice" role="status"></div>
+  <div id="quickBox" class="quick-box">
+    <h3>간편 근무자 등록</h3><p class="smalltext">현재 차량 명단을 유지하면서 대원 이름만 추가합니다.</p>
+    <div class="edit-grid quick-grid"><label>차량명<input id="quickVehicle" list="vehicleChoices" maxlength="100" placeholder="차량 선택 또는 직접 입력"><datalist id="vehicleChoices"></datalist></label><label>근무 구분<select id="quickShift"><option value="day">주간</option><option value="night">야간</option><option value="both">주·야간 모두</option></select></label></div>
+    <label>등록할 대원<input id="quickNames" maxlength="1500" placeholder="이름 입력 (여러 명은 쉼표로 구분)"></label>
+    <button id="quickAdd" type="button">근무자 추가 등록</button>
+    <div id="quickStatus" class="notice" role="status"></div>
+  </div>
+  <h3>차량별 편성표 직접 수정</h3><p class="smalltext">표에서 이름을 직접 수정하거나 + 이름 / × 버튼으로 추가·삭제하세요. 공유 저장을 누르면 반영됩니다.</p>
+  <div class="tablewrap"><table class="roster-table edit-roster"><thead><tr><th>차량명</th><th>주간 근무자</th><th>야간 근무자</th></tr></thead><tbody id="vehicleEditor"></tbody></table></div><button id="addVehicle" type="button" class="secondary">+ 차량 추가</button>
+  <details open class="counts"><summary>인원·차량 집계 (선택 입력)</summary><p class="smalltext">모르는 값은 비워 두세요. 이름이 중복 배치될 수 있어 자동 인원 계산은 하지 않습니다.</p><div id="countEditor" class="edit-grid counts-grid"></div></details>
+  <div class="actions sticky-actions"><button id="saveUnit" type="submit">공유 저장</button><button id="reloadUnit" type="button" class="secondary">최신 내용 다시 불러오기</button></div>
+  <div id="saveStatus" class="notice" role="status"></div>
+</form>
+</section>
+<section id="adminView" hidden>
+<div id="memberPanel" class="panel" hidden><h2>대원 계정 승인</h2><p>실제 소속 대원임을 확인한 계정에 편성 조회·등록 권한을 부여하세요. 일상 편성은 관리자 없이 대원이 직접 등록합니다.</p><button id="loadMembers" class="secondary">승인 목록 새로고침</button><div id="members" class="members"></div></div>
+</section>
+<div class="foot">해남소방서 · 출동부대 편성 조회 보조용<br>현장 출동지령 및 공식 편성표를 우선 확인하세요.</div>
+</section>
+</main>
+<script type="module" src="./app.js"></script>
+</body></html>

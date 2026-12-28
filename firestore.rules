@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function role() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)) ? get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role : ''; }
+    // v1의 reader 역할을 유지하되 v2에서는 승인된 대원(조회 및 편성 등록)입니다.
+    function approved() { return role() in ['admin','reader']; }
+    function admin() { return role() == 'admin'; }
+    function validDate(date) { return date is string && date.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'); }
+    function teamText(v) { return v is string && v.size() > 0 && v.size() <= 100; }
+    function validCount(v) { return v == null || (v is int && v >= 0 && v <= 999); }
+    function departmentName(id) {
+      return id == 'haenam' ? '해남센터'
+        : id == 'haenam-local' ? '해남 관할 지역대'
+        : id == 'ttangkkeut' ? '땅끝센터'
+        : id == 'ttangkkeut-local' ? '땅끝 관할 지역대'
+        : id == 'rescue' ? '해남구조대'
+        : id == 'response' ? '현장대응단'
+        : id == 'office' ? '행정부서' : '';
+    }
+    function validUnit(id, u) {
+      return u is map
+        && departmentName(id) != ''
+        && u.keys().hasAll(['name','total','workDay','workNight','vehicleTotal','ready','broken','wildfire','other','absentDay','absentNight','offDay','offNight','vehicles'])
+        && u.keys().hasOnly(['name','total','workDay','workNight','vehicleTotal','ready','broken','wildfire','other','absentDay','absentNight','offDay','offNight','vehicles'])
+        && u.name == departmentName(id)
+        && validCount(u.total) && validCount(u.workDay) && validCount(u.workNight) && validCount(u.vehicleTotal)
+        && validCount(u.ready) && validCount(u.broken) && validCount(u.wildfire) && validCount(u.other)
+        && validCount(u.absentDay) && validCount(u.absentNight) && validCount(u.offDay) && validCount(u.offNight)
+        && u.vehicles is list && u.vehicles.size() <= 80;
+    }
+    function validUnitWrite(date, id) {
+      let d = request.resource.data;
+      return validDate(date)
+        && existsAfter(/databases/$(database)/documents/rosters/$(date))
+        && d.keys().hasAll(['unit','version','updatedAt','updatedBy'])
+        && d.keys().hasOnly(['unit','version','updatedAt','updatedBy'])
+        && d.version is int && d.version >= 1
+        && validUnit(id,d.unit)
+        && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+    }
+    match /members/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email','role','requestedAt'])
+        && request.resource.data.keys().hasAll(['email','role','requestedAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'pending'
+        && request.resource.data.requestedAt == request.time;
+      allow update: if admin() && uid != request.auth.uid && resource.data.role != 'admin'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['reader','disabled','pending'];
+      allow delete: if false;
+    }
+    match /rosters/{date} {
+      allow read: if approved();
+      // 첫 부서 등록자가 날짜 및 당번·본부 정보를 생성합니다.
+      allow create: if approved() && validDate(date)
+        && request.resource.data.keys().hasAll(['date','teams','schemaVersion','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['date','teams','schemaVersion','updatedAt','updatedBy'])
+        && request.resource.data.date == date && request.resource.data.schemaVersion == 2
+        && teamText(request.resource.data.teams)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      // v1 전체 편성 payload를 대원이 덮어쓰는 것은 금지하고 팀 표시만 수정 허용.
+      allow update: if approved() && validDate(date)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teams','updatedAt','updatedBy'])
+        && request.resource.data.date == date && teamText(request.resource.data.teams)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+      match /units/{id} {
+        allow read: if approved();
+        allow create: if approved() && validUnitWrite(date,id) && request.resource.data.version == 1;
+        allow update: if approved() && validUnitWrite(date,id) && request.resource.data.version == resource.data.version + 1;
+        allow delete: if false;
+      }
+    }
+    // 기존 앱의 latest는 v2에서는 조회하지 않습니다. v1 문서는 보존합니다.
+    match /settings/latest {
+      allow read: if approved();
+      allow write: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
